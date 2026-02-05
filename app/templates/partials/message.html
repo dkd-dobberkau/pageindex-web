@@ -1,0 +1,30 @@
+{% if error %}
+<div class="message">
+    <p style="color: var(--pico-del-color);">{{ error }}</p>
+</div>
+{% else %}
+<div class="message">
+    <div class="query">🔍 {{ query }}</div>
+
+    {% if thinking %}
+    <details>
+        <summary>💭 Reasoning</summary>
+        <div class="thinking">{{ thinking }}</div>
+    </details>
+    {% endif %}
+
+    {% if nodes %}
+    <div class="nodes">
+        📍 Gefundene Abschnitte:
+        {% for node in nodes %}
+            <span>{{ node.title }} (S. {{ node.pages }})</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="answer">
+        <strong>✅ Antwort:</strong>
+        {{ answer | markdown | safe }}
+    </div>
+</div>
+{% endif %}

@@ -1,0 +1,43 @@
+<ul class="doc-list"
+    {% set has_running = documents | selectattr('status', 'equalto', 'running') | list | length > 0 %}
+    {% set has_pending = documents | selectattr('status', 'equalto', 'pending') | list | length > 0 %}
+    {% if has_running or has_pending %}
+    hx-get="/documents"
+    hx-trigger="every 2s"
+    hx-swap="outerHTML"
+    {% endif %}>
+{% for doc in documents %}
+    <li class="doc-item {% if doc.status == 'completed' and doc.just_completed %}just-completed{% endif %}"
+        {% if doc.status == 'completed' %}
+        hx-get="/documents/{{ doc.id }}"
+        hx-target="#chat-area"
+        hx-swap="innerHTML"
+        {% endif %}
+        data-doc-name="{{ doc.name }}">
+
+        <h4>
+            {{ doc.name }}
+            {% if doc.status == 'running' %}
+                <span class="status running">Indexierung...</span>
+            {% elif doc.status == 'pending' %}
+                <span class="status running">Wartend...</span>
+            {% elif doc.status == 'failed' %}
+                <span class="status failed">Fehler</span>
+            {% endif %}
+        </h4>
+
+        {% if doc.status == 'completed' %}
+            <small>{{ doc.pages }} Seiten · {{ doc.nodes }} Knoten</small>
+        {% elif doc.status in ['pending', 'running'] %}
+            <progress value="{{ doc.progress }}" max="100"></progress>
+            <small class="progress-msg">{{ doc.message }}</small>
+        {% elif doc.status == 'failed' %}
+            <small>{{ doc.message }}</small>
+        {% endif %}
+    </li>
+{% else %}
+    <li class="doc-item">
+        <small>Noch keine Dokumente. Lade ein PDF hoch.</small>
+    </li>
+{% endfor %}
+</ul>

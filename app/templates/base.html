@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PageIndex</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10/dist/ext/sse.js"></script>
+    <style>
+        :root {
+            --pico-font-size: 16px;
+        }
+        body {
+            padding: 0;
+            margin: 0;
+        }
+        .container-fluid {
+            max-width: 100%;
+            padding: 0 1rem;
+        }
+        .layout {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 1rem;
+            height: 100vh;
+            padding: 1rem;
+        }
+        .sidebar {
+            background: var(--pico-card-background-color);
+            border-radius: var(--pico-border-radius);
+            padding: 1rem;
+            overflow-y: auto;
+        }
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            background: var(--pico-card-background-color);
+            border-radius: var(--pico-border-radius);
+            padding: 1rem;
+            overflow: hidden;
+        }
+        .doc-list {
+            list-style: none;
+            padding: 0;
+            margin: 1rem 0;
+        }
+        .doc-item {
+            padding: 0.75rem;
+            border-radius: var(--pico-border-radius);
+            cursor: pointer;
+            margin-bottom: 0.5rem;
+            border: 1px solid var(--pico-muted-border-color);
+        }
+        .doc-item:hover {
+            background: var(--pico-secondary-focus);
+        }
+        .doc-item.active {
+            background: var(--pico-primary-focus);
+            border-color: var(--pico-primary);
+        }
+        .doc-item h4 {
+            margin: 0 0 0.25rem 0;
+            font-size: 0.95rem;
+        }
+        .doc-item small {
+            color: var(--pico-muted-color);
+        }
+        .doc-item .status {
+            display: inline-block;
+            padding: 0.1rem 0.4rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            margin-left: 0.5rem;
+        }
+        .doc-item .status.running {
+            background: var(--pico-ins-color);
+            color: white;
+        }
+        .doc-item .status.failed {
+            background: var(--pico-del-color);
+            color: white;
+        }
+        .chat-header {
+            border-bottom: 1px solid var(--pico-muted-border-color);
+            padding-bottom: 1rem;
+            margin-bottom: 1rem;
+        }
+        .chat-header h3 {
+            margin: 0;
+        }
+        .chat-header small {
+            color: var(--pico-muted-color);
+        }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+        .message {
+            margin-bottom: 1.5rem;
+            padding: 1rem;
+            background: var(--pico-card-sectioning-background-color);
+            border-radius: var(--pico-border-radius);
+        }
+        .message .query {
+            font-weight: bold;
+            margin-bottom: 0.75rem;
+            color: var(--pico-primary);
+        }
+        .message .thinking {
+            font-size: 0.9rem;
+            color: var(--pico-muted-color);
+            padding: 0.5rem;
+            background: var(--pico-code-background-color);
+            border-radius: 4px;
+            margin-bottom: 0.75rem;
+        }
+        .message .nodes {
+            font-size: 0.85rem;
+            margin-bottom: 0.75rem;
+        }
+        .message .nodes span {
+            display: inline-block;
+            background: var(--pico-secondary-focus);
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            margin-right: 0.3rem;
+            margin-bottom: 0.3rem;
+        }
+        .message .answer {
+            line-height: 1.6;
+        }
+        .chat-input {
+            display: flex;
+            gap: 0.5rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--pico-muted-border-color);
+            margin-top: auto;
+        }
+        .chat-input input {
+            margin-bottom: 0;
+        }
+        .chat-input button {
+            width: auto;
+            margin-bottom: 0;
+        }
+        .empty-state {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--pico-muted-color);
+        }
+        .upload-form {
+            margin-bottom: 1rem;
+        }
+        .upload-form input[type="file"] {
+            margin-bottom: 0.5rem;
+        }
+        progress {
+            width: 100%;
+            height: 6px;
+        }
+        .htmx-indicator {
+            display: none;
+        }
+        .htmx-request .htmx-indicator {
+            display: inline;
+        }
+        .htmx-request.htmx-indicator {
+            display: inline;
+        }
+        /* Markdown Styling */
+        .answer h1, .answer h2, .answer h3 {
+            margin-top: 1rem;
+            margin-bottom: 0.5rem;
+        }
+        .answer ul, .answer ol {
+            margin: 0.5rem 0;
+            padding-left: 1.5rem;
+        }
+        .answer code {
+            background: var(--pico-code-background-color);
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            font-size: 0.9em;
+        }
+        .answer pre {
+            background: var(--pico-code-background-color);
+            padding: 1rem;
+            border-radius: var(--pico-border-radius);
+            overflow-x: auto;
+        }
+        .answer pre code {
+            padding: 0;
+            background: none;
+        }
+        .answer table {
+            width: 100%;
+            margin: 1rem 0;
+        }
+        .answer blockquote {
+            border-left: 3px solid var(--pico-primary);
+            padding-left: 1rem;
+            margin: 1rem 0;
+            color: var(--pico-muted-color);
+        }
+        /* Dropzone */
+        .dropzone {
+            border: 2px dashed var(--pico-muted-border-color);
+            border-radius: var(--pico-border-radius);
+            padding: 1.5rem 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: var(--pico-card-sectioning-background-color);
+        }
+        .dropzone:hover, .dropzone.drag-over {
+            border-color: var(--pico-primary);
+            background: var(--pico-primary-focus);
+        }
+        .dropzone.drag-over {
+            transform: scale(1.02);
+        }
+        .dropzone-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .dropzone-icon {
+            font-size: 2rem;
+        }
+        .dropzone-or {
+            color: var(--pico-muted-color);
+            font-size: 0.85rem;
+        }
+        .dropzone-browse {
+            color: var(--pico-primary);
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .dropzone-browse:hover {
+            text-decoration: underline;
+        }
+        .dropzone-uploading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .toast {
+            padding: 1rem 1.5rem;
+            border-radius: var(--pico-border-radius);
+            color: white;
+            font-weight: 500;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+            max-width: 350px;
+        }
+        .toast.success {
+            background: #2e7d32;
+        }
+        .toast.error {
+            background: #c62828;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    {% block content %}{% endblock %}
+</body>
+</html>

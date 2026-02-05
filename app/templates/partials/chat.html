@@ -1,0 +1,46 @@
+{% if doc %}
+<div class="chat-header">
+    <h3>{{ doc.name }}</h3>
+    <small>{{ doc.pages }} Seiten · Struktur: {{ tree_overview }}</small>
+</div>
+
+<div class="chat-messages" id="messages">
+    {% for msg in messages %}
+        {% include "partials/message.html" with context %}
+    {% endfor %}
+</div>
+
+<form class="chat-input"
+      hx-post="/search"
+      hx-target="#messages"
+      hx-swap="beforeend"
+      hx-indicator="#search-spinner">
+    <input type="hidden" name="doc_id" value="{{ doc.id }}">
+    <input type="text"
+           name="query"
+           placeholder="Stelle eine Frage zum Dokument..."
+           required
+           autocomplete="off">
+    <button type="submit">
+        <span class="htmx-indicator" id="search-spinner" aria-busy="true"></span>
+        Fragen
+    </button>
+</form>
+
+<script>
+// Scroll nach neuer Nachricht
+document.body.addEventListener('htmx:afterSwap', function(evt) {
+    if (evt.detail.target.id === 'messages') {
+        evt.detail.target.scrollTop = evt.detail.target.scrollHeight;
+        // Input leeren
+        const input = document.querySelector('.chat-input input[name="query"]');
+        if (input) input.value = '';
+    }
+});
+</script>
+
+{% else %}
+<div class="empty-state">
+    <p>Wähle ein Dokument aus der Liste.</p>
+</div>
+{% endif %}

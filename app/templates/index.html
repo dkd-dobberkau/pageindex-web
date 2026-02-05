@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Toast Container -->
+<div class="toast-container" id="toasts"></div>
+
+<div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <h2>📄 PageIndex</h2>
+
+        <!-- Upload Dropzone -->
+        <div class="dropzone" id="dropzone">
+            <div class="dropzone-content">
+                <span class="dropzone-icon">📄</span>
+                <span>PDF hierher ziehen</span>
+                <span class="dropzone-or">oder</span>
+                <label class="dropzone-browse">
+                    Datei auswählen
+                    <input type="file" name="file" accept=".pdf" id="file-input" hidden>
+                </label>
+            </div>
+            <div class="dropzone-uploading" style="display:none">
+                <span aria-busy="true"></span>
+                <span>Wird hochgeladen...</span>
+            </div>
+        </div>
+
+        <hr>
+
+        <!-- Document List -->
+        <h4>Dokumente</h4>
+        <div id="doc-list"
+             hx-get="/documents"
+             hx-trigger="every 5s [document.querySelector('.status.running')]">
+            {% include "partials/doc_list.html" %}
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content" id="chat-area">
+        {% if selected_doc %}
+            {% include "partials/chat.html" %}
+        {% else %}
+            <div class="empty-state">
+                <p>Wähle ein Dokument aus der Liste oder lade ein neues PDF hoch.</p>
+            </div>
+        {% endif %}
+    </main>
+</div>
+
+<script>
+// Toast-Funktion
+function showToast(message, type = 'success') {
+    const container = document.getElementById('toasts');
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + type;
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+}
+
+// HTMX Event für Toast-Trigger vom Server
+document.body.addEventListener('showToast', function(evt) {
+    const toasts = evt.detail.value || evt.detail;
+    if (Array.isArray(toasts)) {
+        toasts.forEach(t => {
+            const msg = t.type === 'success'
+                ? '✅ ' + t.name + ' erfolgreich indexiert'
+                : '❌ ' + t.name + ' fehlgeschlagen';
+            showToast(msg, t.type);
+        });
+    }
+});
+
+// Drag & Drop Upload
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('file-input');
+const dropContent = dropzone.querySelector('.dropzone-content');
+const dropUploading = dropzone.querySelector('.dropzone-uploading');
+
+// Datei hochladen
+async function uploadFile(file) {
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+        showToast('❌ Nur PDF-Dateien erlaubt', 'error');
+        return;
+    }
+
+    dropContent.style.display = 'none';
+    dropUploading.style.display = 'flex';
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+        const response = await fetch('/upload', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (response.ok) {
+            const html = await response.text();
+            document.getElementById('doc-list').innerHTML = html;
+            // HTMX processing für das neue Element
+            htmx.process(document.getElementById('doc-list'));
+            showToast('📤 ' + file.name + ' wird indexiert...', 'success');
+        } else {
+            const text = await response.text();
+            console.error('Upload error:', response.status, text);
+            showToast('❌ Upload fehlgeschlagen', 'error');
+        }
+    } catch (e) {
+        console.error('Upload exception:', e);
+        showToast('❌ Netzwerkfehler: ' + e.message, 'error');
+    }
+
+    dropContent.style.display = 'flex';
+    dropUploading.style.display = 'none';
+}
+
+// Drag Events
+['dragenter', 'dragover'].forEach(event => {
+    dropzone.addEventListener(event, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('drag-over');
+    });
+});
+
+['dragleave', 'drop'].forEach(event => {
+    dropzone.addEventListener(event, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('drag-over');
+    });
+});
+
+dropzone.addEventListener('drop', (e) => {
+    const file = e.dataTransfer.files[0];
+    if (file) uploadFile(file);
+});
+
+// Click auf Dropzone
+dropzone.addEventListener('click', () => fileInput.click());
+
+// File Input Change
+fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) {
+        uploadFile(fileInput.files[0]);
+        fileInput.value = '';
+    }
+});
+</script>
+{% endblock %}
